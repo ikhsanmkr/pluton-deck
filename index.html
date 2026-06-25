@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pluton — Automated Force Update System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-dark:    #0F172A;
+    --bg-card:    #1E293B;
+    --bg-light:   #F8FAFC;
+    --bg-muted:   #F1F5F9;
+    --blue:       #3B82F6;
+    --blue-dark:  #1D4ED8;
+    --green:      #22C55E;
+    --green-dark: #16A34A;
+    --orange:     #F97316;
+    --red:        #EF4444;
+    --purple:     #8B5CF6;
+    --text-dark:  #0F172A;
+    --text-muted: #64748B;
+    --text-light: #F8FAFC;
+    --border:     #E2E8F0;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    font-family: 'Inter', system-ui, sans-serif;
+    background: #000;
+    overflow: hidden;
+  }
+
+  /* ─── Slide Container ─── */
+  .deck { width: 100vw; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.4s ease;
+    overflow: hidden;
+  }
+  .slide.active { opacity: 1; pointer-events: all; }
+
+  /* ─── Navigation ─── */
+  .nav {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 16px;
+    background: rgba(15,23,42,0.85); backdrop-filter: blur(8px);
+    border-radius: 40px; padding: 10px 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+    z-index: 100;
+  }
+  .nav button {
+    background: none; border: none; cursor: pointer;
+    color: #94A3B8; padding: 4px 10px; border-radius: 20px;
+    font-size: 18px; transition: all 0.2s;
+  }
+  .nav button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .nav button:disabled { opacity: 0.25; cursor: default; }
+  .slide-counter {
+    color: #94A3B8; font-size: 13px; font-weight: 500;
+    min-width: 60px; text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .progress-dots {
+    display: flex; gap: 6px; align-items: center;
+  }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #334155; transition: all 0.3s; cursor: pointer;
+  }
+  .dot.active { background: #3B82F6; width: 20px; border-radius: 3px; }
+
+  /* ─── Typography helpers ─── */
+  .label {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 12px; font-weight: 600;
+  }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 1 — TITLE
+  ═══════════════════════════════════════════ */
+  #s1 {
+    background: var(--bg-dark);
+    justify-content: center; align-items: center;
+  }
+  #s1::before {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 70% 50%, rgba(59,130,246,0.15) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 60% at 20% 80%, rgba(34,197,94,0.08) 0%, transparent 70%);
+  }
+  .title-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 0; width: 100%; height: 100%;
+    position: relative; z-index: 1;
+  }
+  .title-left {
+    display: flex; flex-direction: column;
+    justify-content: center; padding: 80px 60px 80px 80px;
+    border-right: 1px solid rgba(255,255,255,0.06);
+  }
+  .title-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3);
+    color: #93C5FD; border-radius: 6px; padding: 6px 14px;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; margin-bottom: 28px; width: fit-content;
+  }
+  .title-badge .dot-pulse {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #3B82F6; animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+  .title-main {
+    font-size: 96px; font-weight: 900; color: #fff;
+    line-height: 0.9; letter-spacing: -4px;
+    margin-bottom: 24px;
+  }
+  .title-main span { color: #3B82F6; }
+  .title-sub {
+    font-size: 20px; font-weight: 400; color: #94A3B8;
+    line-height: 1.5; max-width: 420px; margin-bottom: 48px;
+  }
+  .title-meta {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .title-meta-row {
+    display: flex; align-items: center; gap: 10px;
+    color: #475569; font-size: 13px;
+  }
+  .title-meta-row strong { color: #64748B; }
+  .title-right {
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center; gap: 24px;
+    padding: 80px 60px;
+  }
+  .title-card {
+    width: 100%; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px; padding: 24px 28px;
+    transition: border-color 0.3s;
+  }
+  .title-card:hover { border-color: rgba(59,130,246,0.3); }
+  .title-card-icon {
+    font-size: 28px; margin-bottom: 12px;
+  }
+  .title-card h3 {
+    font-size: 16px; font-weight: 700; color: #E2E8F0; margin-bottom: 6px;
+  }
+  .title-card p { font-size: 13px; color: #64748B; line-height: 1.5; }
+  .title-card .pill {
+    display: inline-block; margin-top: 10px;
+    background: rgba(59,130,246,0.15); color: #93C5FD;
+    border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: 600;
+  }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 2 — THE PROBLEM
+  ═══════════════════════════════════════════ */
+  #s2 { background: var(--bg-light); }
+  .slide-header {
+    padding: 52px 80px 0;
+    display: flex; align-items: flex-start; justify-content: space-between;
+  }
+  .slide-header-left {}
+  .slide-eyebrow {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+  .slide-title {
+    font-size: 44px; font-weight: 800; color: var(--text-dark);
+    line-height: 1.1; letter-spacing: -1.5px;
+  }
+  .slide-title.light { color: #fff; }
+  .slide-body { flex: 1; padding: 36px 80px 80px; display: flex; flex-direction: column; }
+
+  .problem-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 16px; flex: 1;
+  }
+  .problem-card {
+    background: #fff; border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px 32px;
+    display: flex; flex-direction: column; gap: 12px;
+    position: relative; overflow: hidden;
+  }
+  .problem-card::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 4px; height: 100%; background: var(--red);
+    border-radius: 4px 0 0 4px;
+  }
+  .problem-num {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--red);
+  }
+  .problem-card h3 {
+    font-size: 18px; font-weight: 700; color: var(--text-dark);
+  }
+  .problem-card p {
+    font-size: 14px; color: var(--text-muted); line-height: 1.6;
+  }
+  .problem-risk {
+    margin-top: auto;
+    background: #FFF1F2; border-radius: 12px; padding: 20px 28px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .problem-risk-icon { font-size: 32px; }
+  .problem-risk p { font-size: 15px; color: #9F1239; line-height: 1.5; }
+  .problem-risk strong { font-weight: 700; }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 3 — WHAT IS PLUTON
+  ═══════════════════════════════════════════ */
+  #s3 { background: var(--bg-dark); }
+  #s3 .slide-header { padding-bottom: 0; }
+  .pluton-diagram {
+    flex: 1; display: flex; align-items: center;
+    justify-content: center; gap: 0; padding: 24px 80px 64px;
+  }
+  .pluton-box {
+    flex: 1; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px; padding: 40px 36px;
+    display: flex; flex-direction: column; gap: 16px;
+    position: relative;
+  }
+  .pluton-box.active-box { border-color: rgba(59,130,246,0.5); background: rgba(59,130,246,0.06); }
+  .pluton-box-num {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .pluton-box h2 {
+    font-size: 28px; font-weight: 800; color: #fff; letter-spacing: -0.5px;
+  }
+  .pluton-box p { font-size: 14px; color: #64748B; line-height: 1.7; }
+  .pluton-box-items { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .pluton-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    font-size: 13px; color: #94A3B8;
+  }
+  .pluton-item-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    margin-top: 5px; flex-shrink: 0;
+  }
+  .pluton-arrow {
+    width: 80px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 8px; color: #334155;
+  }
+  .pluton-arrow-line {
+    width: 100%; height: 2px; background: linear-gradient(90deg, #1E293B, #3B82F6, #1E293B);
+    position: relative;
+  }
+  .pluton-arrow-label {
+    font-size: 11px; color: #3B82F6; font-weight: 600;
+    letter-spacing: 0.05em; text-align: center;
+  }
+  .tech-tag {
+    display: inline-flex; align-items: center;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    color: #94A3B8; border-radius: 6px; padding: 4px 10px;
+    font-size: 11px; font-family: 'JetBrains Mono', monospace;
+    font-weight: 500; width: fit-content;
+  }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 4 — HOW IT WORKS
+  ═══════════════════════════════════════════ */
+  #s4 { background: var(--bg-light); }
+  .flow-wrap {
+    flex: 1; padding: 24px 80px 64px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .flow-row {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 0; flex: 1;
+  }
+  .flow-col {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 0 20px; position: relative;
+  }
+  .flow-col:not(:last-child)::after {
+    content: '→';
+    position: absolute; right: -14px; top: 60px;
+    font-size: 24px; color: #CBD5E1; font-weight: 300;
+  }
+  .flow-col-header {
+    width: 100%; background: var(--bg-dark); border-radius: 14px;
+    padding: 20px 24px; margin-bottom: 20px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .flow-col-icon { font-size: 24px; margin-bottom: 4px; }
+  .flow-col-title { font-size: 17px; font-weight: 700; color: #fff; }
+  .flow-col-sub { font-size: 12px; color: #64748B; }
+  .flow-steps { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+  .flow-step {
+    display: flex; align-items: flex-start; gap: 12px;
+    background: #fff; border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px;
+  }
+  .flow-step-num {
+    width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0; margin-top: 1px;
+  }
+  .flow-step p { font-size: 13px; color: var(--text-dark); line-height: 1.45; }
+  .flow-step p strong { font-weight: 600; }
+  .flow-note {
+    background: #EFF6FF; border: 1px solid #BFDBFE;
+    border-radius: 10px; padding: 12px 18px;
+    font-size: 13px; color: #1D4ED8; line-height: 1.5;
+    text-align: center;
+  }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 5 — UPDATE TIERS
+  ═══════════════════════════════════════════ */
+  #s5 { background: var(--bg-dark); }
+  .tiers-wrap {
+    flex: 1; padding: 24px 80px 64px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .tiers-row {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 12px; flex: 1;
+  }
+  .tier-card {
+    border-radius: 16px; padding: 24px 20px;
+    display: flex; flex-direction: column; gap: 12px;
+    border: 1px solid transparent;
+    position: relative; overflow: hidden;
+  }
+  .tier-card.tier-none   { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.08); }
+  .tier-card.tier-soft   { background: rgba(34,197,94,0.07);   border-color: rgba(34,197,94,0.25); }
+  .tier-card.tier-strong { background: rgba(234,179,8,0.07);   border-color: rgba(234,179,8,0.25); }
+  .tier-card.tier-force  { background: rgba(249,115,22,0.07);  border-color: rgba(249,115,22,0.25); }
+  .tier-card.tier-critical { background: rgba(239,68,68,0.07); border-color: rgba(239,68,68,0.3); }
+
+  .tier-badge {
+    width: fit-content; padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .tier-none   .tier-badge { background: rgba(255,255,255,0.1); color: #94A3B8; }
+  .tier-soft   .tier-badge { background: rgba(34,197,94,0.2);   color: #4ADE80; }
+  .tier-strong .tier-badge { background: rgba(234,179,8,0.2);   color: #FDE047; }
+  .tier-force  .tier-badge { background: rgba(249,115,22,0.2);  color: #FB923C; }
+  .tier-critical .tier-badge { background: rgba(239,68,68,0.2); color: #F87171; }
+
+  .tier-age {
+    font-size: 28px; font-weight: 800; line-height: 1; letter-spacing: -1px;
+  }
+  .tier-none   .tier-age { color: #475569; }
+  .tier-soft   .tier-age { color: #22C55E; }
+  .tier-strong .tier-age { color: #EAB308; }
+  .tier-force  .tier-age { color: #F97316; }
+  .tier-critical .tier-age { color: #EF4444; }
+
+  .tier-age-label { font-size: 12px; color: #64748B; margin-top: -6px; }
+  .tier-divider { height: 1px; background: rgba(255,255,255,0.06); }
+  .tier-ui-label { font-size: 13px; font-weight: 600; color: #E2E8F0; }
+  .tier-desc { font-size: 12px; color: #64748B; line-height: 1.5; }
+  .tier-platform-row {
+    display: flex; align-items: flex-start; gap: 6px;
+  }
+  .tier-platform {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+    padding: 2px 6px; border-radius: 4px; flex-shrink: 0; margin-top: 1px;
+  }
+  .tier-platform.android { background: rgba(59,130,246,0.15); color: #93C5FD; }
+  .tier-platform.ios     { background: rgba(139,92,246,0.15); color: #C4B5FD; }
+  .tier-platform-desc    { font-size: 11px; color: #64748B; line-height: 1.4; }
+
+  /* tier screenshot comparison strip */
+  .tier-screenshots {
+    display: flex; align-items: center; gap: 20px;
+    padding: 0 4px;
+  }
+  .tier-ss-col { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .tier-ss-pill {
+    font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px;
+  }
+  .tier-ss-pill.android { background: rgba(59,130,246,0.15); color: #93C5FD; }
+  .tier-ss-pill.ios     { background: rgba(139,92,246,0.15); color: #C4B5FD; }
+  .tier-ss-img {
+    height: 96px; border-radius: 8px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: flex-start; background: #000;
+  }
+  .tier-ss-img img { height: 100%; width: auto; object-fit: cover; object-position: top; display: block; }
+  .tier-ss-sep { font-size: 11px; color: #334155; font-weight: 700; }
+  .tier-ss-note {
+    flex: 1; font-size: 11px; color: #475569; line-height: 1.6;
+  }
+  .tier-ss-note code { font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    background: rgba(255,255,255,0.07); padding: 1px 5px; border-radius: 3px; color: #94A3B8; }
+
+  .tier-dismiss {
+    margin-top: auto; font-size: 11px; font-weight: 600;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .tier-dismiss.yes { color: #22C55E; }
+  .tier-dismiss.no  { color: #EF4444; }
+
+  /* phone mockup */
+  .tier-phone {
+    margin-top: 8px; background: #0F172A; border-radius: 10px;
+    padding: 10px 8px; display: flex; flex-direction: column; gap: 5px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .phone-bar { height: 3px; border-radius: 2px; opacity: 0.6; }
+  .phone-content { height: 40px; border-radius: 5px; opacity: 0.3; }
+  .phone-sheet {
+    border-radius: 6px; padding: 8px; font-size: 9px;
+    font-weight: 600; text-align: center; line-height: 1.4;
+  }
+  .tier-soft .phone-sheet   { background: rgba(34,197,94,0.25);  color: #4ADE80; }
+  .tier-strong .phone-sheet { background: rgba(234,179,8,0.25);  color: #FDE047; }
+  .tier-force .phone-sheet  { background: rgba(249,115,22,0.4);  color: #FB923C; }
+  .tier-critical .phone-sheet { background: rgba(239,68,68,0.4); color: #F87171; }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 6 — OHARA DASHBOARD
+  ═══════════════════════════════════════════ */
+  #s6 { background: var(--bg-light); }
+  .dashboard-wrap {
+    flex: 1; padding: 20px 80px 60px;
+    display: grid; grid-template-columns: 1fr 320px;
+    gap: 28px;
+  }
+  .dashboard-screenshot {
+    border-radius: 16px; overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    position: relative;
+  }
+  .dashboard-screenshot img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .callout-dot {
+    position: absolute; width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; color: #fff; cursor: default;
+    box-shadow: 0 0 0 3px rgba(255,255,255,0.9);
+  }
+  .dashboard-settings {
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .settings-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--text-muted);
+  }
+  .settings-screenshot {
+    border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    flex: 1; min-height: 0;
+  }
+  .settings-screenshot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .dashboard-right {
+    display: flex; flex-direction: column; gap: 12px; justify-content: center;
+  }
+  .dashboard-feature {
+    background: #fff; border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px;
+    display: flex; align-items: flex-start; gap: 12px;
+  }
+  .feature-num {
+    width: 26px; height: 26px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; color: #fff; flex-shrink: 0;
+    background: var(--blue);
+  }
+  .dashboard-feature h4 { font-size: 13px; font-weight: 700; color: var(--text-dark); margin-bottom: 3px; }
+  .dashboard-feature p  { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 7 — MOBILE SDK
+  ═══════════════════════════════════════════ */
+  #s7 { background: var(--bg-dark); }
+  .sdk-wrap {
+    flex: 1; padding: 20px 80px 60px;
+    display: grid; grid-template-columns: 1fr 420px;
+    gap: 40px; align-items: center;
+  }
+  .sdk-left { display: flex; flex-direction: column; gap: 14px; }
+  .sdk-item {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; padding: 16px 20px;
+    display: flex; align-items: flex-start; gap: 14px;
+  }
+  .sdk-item-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+  .sdk-item h4 { font-size: 14px; font-weight: 700; color: #E2E8F0; margin-bottom: 3px; }
+  .sdk-item p  { font-size: 12px; color: #64748B; line-height: 1.5; }
+  .sdk-right {
+    display: flex; flex-direction: column; align-items: center; gap: 20px;
+  }
+  .phone-frame {
+    width: 260px; background: #111827;
+    border-radius: 40px; padding: 16px;
+    border: 3px solid #1E293B;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+    position: relative;
+  }
+  .phone-notch {
+    width: 80px; height: 22px; background: #111827;
+    border-radius: 0 0 16px 16px; margin: 0 auto 12px;
+  }
+  .phone-screen { border-radius: 24px; overflow: hidden; }
+  .phone-screen img { width: 100%; display: block; }
+  .sdk-caption {
+    font-size: 12px; color: #475569; text-align: center; line-height: 1.5;
+    max-width: 260px;
+  }
+  .sdk-caption strong { color: #94A3B8; }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 8 — NATIVE INTEGRATION
+  ═══════════════════════════════════════════ */
+  #s8 { background: var(--bg-light); }
+  .native-wrap {
+    flex: 1; padding: 24px 80px 64px;
+    display: flex; flex-direction: column; gap: 24px;
+  }
+  .native-arch {
+    background: var(--bg-dark); border-radius: 20px;
+    padding: 32px 40px; display: flex; gap: 0;
+    align-items: stretch; flex: 1;
+  }
+  .arch-col {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; gap: 0; position: relative;
+  }
+  .arch-col:not(:last-child)::after {
+    content: '';
+    position: absolute; right: 0; top: 30px; bottom: 30px;
+    width: 1px; background: rgba(255,255,255,0.06);
+  }
+  .arch-layer {
+    width: calc(100% - 40px); border-radius: 12px;
+    padding: 16px 18px; margin: 0 20px;
+    display: flex; flex-direction: column; gap: 6px;
+    position: relative;
+  }
+  .arch-arrow-down {
+    width: 2px; height: 24px; margin: 4px auto;
+    position: relative;
+  }
+  .arch-arrow-down::after {
+    content: '▼'; position: absolute; bottom: -8px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+  }
+  .arch-layer h4 { font-size: 14px; font-weight: 700; }
+  .arch-layer p  { font-size: 11px; line-height: 1.5; }
+
+  .layer-native { background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.3); }
+  .layer-native h4, .layer-native .arch-arrow-down { color: #3B82F6; }
+  .layer-native p { color: #64748B; }
+
+  .layer-brickwrap { background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.3); }
+  .layer-brickwrap h4, .layer-brickwrap .arch-arrow-down { color: #A78BFA; }
+  .layer-brickwrap p { color: #64748B; }
+
+  .layer-brickway { background: rgba(20,184,166,0.12); border: 1px solid rgba(20,184,166,0.3); }
+  .layer-brickway h4, .layer-brickway .arch-arrow-down { color: #2DD4BF; }
+  .layer-brickway p { color: #64748B; }
+
+  .layer-flag { background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); }
+  .layer-flag h4, .layer-flag .arch-arrow-down { color: #4ADE80; }
+  .layer-flag p { color: #64748B; }
+
+  .layer-firebase { background: rgba(249,115,22,0.12); border: 1px solid rgba(249,115,22,0.3); }
+  .layer-firebase h4 { color: #FB923C; }
+  .layer-firebase p  { color: #64748B; }
+
+  .arch-col-title {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: #475569; margin-bottom: 16px;
+    text-align: center;
+  }
+  .arch-shared-row {
+    display: flex; gap: 16px; margin-top: 12px;
+    padding: 0 20px;
+  }
+  .arch-shared-box {
+    flex: 1; border-radius: 10px; padding: 12px 14px;
+    font-size: 12px; font-weight: 600; text-align: center;
+  }
+  .native-note {
+    background: #EFF6FF; border: 1px solid #BFDBFE;
+    border-radius: 12px; padding: 14px 20px;
+    font-size: 13px; color: #1D4ED8; line-height: 1.5;
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 9 — INTEGRATION IMPACT
+  ═══════════════════════════════════════════ */
+  #s9 { background: var(--bg-dark); }
+  .impact-wrap {
+    flex: 1; padding: 24px 80px 64px;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 32px;
+  }
+  .impact-col { display: flex; flex-direction: column; gap: 14px; }
+  .impact-col-header {
+    padding: 16px 24px; border-radius: 12px;
+    font-size: 16px; font-weight: 700;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .impact-col-header.before { background: rgba(239,68,68,0.12); color: #F87171; border: 1px solid rgba(239,68,68,0.25); }
+  .impact-col-header.after  { background: rgba(34,197,94,0.12);  color: #4ADE80; border: 1px solid rgba(34,197,94,0.25); }
+  .impact-item {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 14px 18px;
+    display: flex; align-items: flex-start; gap: 12px;
+    font-size: 13px; color: #94A3B8; line-height: 1.5;
+  }
+  .impact-item.strike { text-decoration: line-through; opacity: 0.5; }
+  .impact-item .icon { flex-shrink: 0; font-size: 16px; }
+  .impact-divider {
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .impact-divider::before {
+    content: '→'; font-size: 32px; color: #334155; font-weight: 300;
+  }
+  .impact-platform-tags {
+    display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .impact-platform-tag {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    color: #94A3B8; border-radius: 6px; padding: 4px 12px;
+    font-size: 12px; font-weight: 600;
+  }
+  .impact-highlight {
+    background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.2);
+    border-radius: 10px; padding: 14px 18px;
+    font-size: 13px; color: #4ADE80; line-height: 1.5;
+    font-weight: 500;
+  }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 10 — BEFORE VS AFTER
+  ═══════════════════════════════════════════ */
+  #s10 { background: var(--bg-light); }
+  .comparison-wrap {
+    flex: 1; padding: 24px 80px 64px;
+  }
+  .comparison-table {
+    width: 100%; border-collapse: collapse; height: 100%;
+  }
+  .comparison-table th {
+    padding: 14px 24px; font-size: 14px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .comparison-table th.aspect-col { color: var(--text-muted); text-align: left; width: 28%; }
+  .comparison-table th.before-col {
+    background: #FEF2F2; color: #B91C1C; border-radius: 12px 12px 0 0;
+    text-align: center;
+  }
+  .comparison-table th.after-col {
+    background: #F0FDF4; color: #15803D; border-radius: 12px 12px 0 0;
+    text-align: center;
+  }
+  .comparison-table td {
+    padding: 13px 24px; font-size: 13px; border-bottom: 1px solid var(--border);
+  }
+  .comparison-table td.aspect { font-weight: 600; color: var(--text-dark); }
+  .comparison-table td.before-val { background: #FFF5F5; color: #9F1239; text-align: center; }
+  .comparison-table td.after-val  { background: #F0FDF4; color: #15803D; text-align: center; font-weight: 500; }
+  .comparison-table tr:last-child td.before-val { border-radius: 0 0 0 0; border-bottom: none; }
+  .comparison-table tr:last-child td.after-val  { border-radius: 0 0 0 0; border-bottom: none; }
+  .comparison-table tr:last-child td { border-bottom: none; }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 11 — ROLLOUT
+  ═══════════════════════════════════════════ */
+  #s11 { background: var(--bg-dark); }
+  .rollout-wrap {
+    flex: 1; padding: 24px 80px 64px;
+    display: flex; flex-direction: column; gap: 24px;
+  }
+  .rollout-timeline {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .rollout-phase {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 20px; padding: 28px 32px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .rollout-phase.current { border-color: rgba(59,130,246,0.4); background: rgba(59,130,246,0.06); }
+  .rollout-quarter {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .rollout-phase.current .rollout-quarter { color: #3B82F6; }
+  .rollout-phase:not(.current) .rollout-quarter { color: #475569; }
+  .rollout-phase h3 { font-size: 22px; font-weight: 800; color: #E2E8F0; }
+  .rollout-items { display: flex; flex-direction: column; gap: 10px; }
+  .rollout-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    font-size: 13px; color: #94A3B8; line-height: 1.5;
+  }
+  .rollout-check { flex-shrink: 0; font-size: 14px; }
+  .rollout-status {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 600; width: fit-content;
+  }
+  .rollout-status.live { background: rgba(34,197,94,0.15); color: #4ADE80; border: 1px solid rgba(34,197,94,0.3); }
+  .rollout-status.upcoming { background: rgba(59,130,246,0.15); color: #93C5FD; border: 1px solid rgba(59,130,246,0.3); }
+  .rollout-note {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; padding: 14px 20px;
+    font-size: 13px; color: #64748B; line-height: 1.5;
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  /* ═══════════════════════════════════════════
+     SLIDE 12 — CLOSE
+  ═══════════════════════════════════════════ */
+  #s12 {
+    background: var(--bg-dark);
+    justify-content: center; align-items: center;
+  }
+  #s12::before {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 50% 60% at 50% 50%, rgba(59,130,246,0.12) 0%, transparent 70%);
+  }
+  .close-inner {
+    text-align: center; display: flex; flex-direction: column;
+    align-items: center; gap: 24px; position: relative; z-index: 1;
+    max-width: 700px;
+  }
+  .close-inner h1 {
+    font-size: 64px; font-weight: 900; color: #fff;
+    letter-spacing: -3px; line-height: 1;
+  }
+  .close-inner p { font-size: 18px; color: #64748B; line-height: 1.6; }
+  .close-links {
+    display: flex; gap: 16px; flex-wrap: wrap; justify-content: center;
+    margin-top: 8px;
+  }
+  .close-link {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    color: #94A3B8; border-radius: 10px; padding: 10px 20px;
+    font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px;
+  }
+  .close-link span { font-family: 'JetBrains Mono', monospace; }
+</style>
+</head>
+<body>
+
+<div class="deck">
+
+  <!-- ── S1: TITLE ── -->
+  <div class="slide active" id="s1">
+    <div class="title-grid">
+      <div class="title-left">
+        <div class="title-badge">
+          <div class="dot-pulse"></div>
+          Mobile Platform · 2026
+        </div>
+        <div class="title-main">Plu<span>ton</span></div>
+        <div class="title-sub">Automated force update system for Mekari mobile apps — from production pipeline to update prompt.</div>
+        <div class="title-meta">
+          <div class="title-meta-row">📦 <strong>Scope:</strong> All Mekari mobile products</div>
+          <div class="title-meta-row">🧱 <strong>Stack:</strong> Jenkins · Supabase · Firebase · Flutter</div>
+          <div class="title-meta-row">📱 <strong>Platforms:</strong> Android · iOS · Flutter</div>
+        </div>
+      </div>
+      <div class="title-right">
+        <div class="title-card">
+          <div class="title-card-icon">🗂️</div>
+          <h3>Version Catalog</h3>
+          <p>Every production build automatically registered into a centralized database via the CI/CD pipeline.</p>
+          <div class="pill">Automated</div>
+        </div>
+        <div class="title-card">
+          <div class="title-card-icon">🔔</div>
+          <h3>Force Update Mechanism</h3>
+          <p>Age-based thresholds pushed to Firebase Remote Config. Users get the right prompt at the right time.</p>
+          <div class="pill">Engineer-controlled</div>
+        </div>
+        <div class="title-card">
+          <div class="title-card-icon">📱</div>
+          <h3>Mobile SDK</h3>
+          <p>One integration — <code style="font-family:monospace;background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:3px">mekari_flag</code> handles everything. Flutter native, Android, and iOS via BrickWrap.</p>
+          <div class="pill">Integrate once</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── S2: THE PROBLEM ── -->
+  <div class="slide" id="s2">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow">Why we built this</div>
+        <div class="slide-title">The Problem</div>
+      </div>
+    </div>
+    <div class="slide-body">
+      <div class="problem-grid">
+        <div class="problem-card">
+          <div class="problem-num">01</div>
+          <h3>Fragmented update enforcement</h3>
+          <p>Each mobile app implements force update independently with inconsistent logic and thresholds. No standardized approach across Android and iOS — varied user experiences and redundant engineering effort per app.</p>
+        </div>
+        <div class="problem-card">
+          <div class="problem-num">02</div>
+          <h3>Version fragmentation risk</h3>
+          <p>Users on outdated versions (6+ months old) pose security, performance, and API compatibility risks. We can't accurately track version adoption rates or enforce updates without shipping a new release per app.</p>
+        </div>
+        <div class="problem-card">
+          <div class="problem-num">03</div>
+          <h3>No automated threshold management</h3>
+          <p>No mechanism to trigger update prompts based on version age. Teams manually monitor and update Firebase values — slow, error-prone, and with no standardized remote configuration system across all apps.</p>
+        </div>
+        <div class="problem-card">
+          <div class="problem-num">04</div>
+          <h3>Slow incident response</h3>
+          <p>Security patches and critical fixes take too long to reach 100% of the user base. No centralized kill switch — resolving a critical bug requires a new build and release cycle for every affected app.</p>
+        </div>
+      </div>
+      <div class="problem-risk" style="margin-top:16px">
+        <div class="problem-risk-icon">⚠️</div>
+        <p><strong>The result:</strong> Outdated versions generate more crashes, compatibility issues, and security exposure — while inconsistent update experiences damage brand trust and limit feature rollout velocity.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── S3: WHAT IS PLUTON ── -->
+  <div class="slide" id="s3">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow" style="color:#475569">What we built</div>
+        <div class="slide-title light">What is Pluton?</div>
+      </div>
+    </div>
+    <div class="slide-body">
+      <div class="pluton-diagram">
+        <div class="pluton-box active-box">
+          <div class="pluton-box-num" style="color:#3B82F6">Subsystem 01</div>
+          <h2>Version Catalog</h2>
+          <p>A centralized database that automatically captures every production mobile app release via the CI/CD pipeline.</p>
+          <div class="pluton-box-items">
+            <div class="pluton-item">
+              <div class="pluton-item-dot" style="background:#3B82F6"></div>
+              Auto-registers every prod build after deploy
+            </div>
+            <div class="pluton-item">
+              <div class="pluton-item-dot" style="background:#3B82F6"></div>
+              Tracks version age across all apps and platforms
+            </div>
+            <div class="pluton-item">
+              <div class="pluton-item-dot" style="background:#3B82F6"></div>
+              Exposes threshold calculation API
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+            <div class="tech-tag">Supabase</div>
+            <div class="tech-tag">Jenkins Groovy</div>
+            <div class="tech-tag">Ohara</div>
+          </div>
+        </div>
+
+        <div class="pluton-arrow">
+          <div class="pluton-arrow-label">powers</div>
+          <div class="pluton-arrow-line"></div>
+          <div style="font-size:18px;color:#3B82F6">→</div>
+        </div>
+
+        <div class="pluton-box">
+          <div class="pluton-box-num" style="color:#22C55E">Subsystem 02</div>
+          <h2>Force Update Mechanism</h2>
+          <p>Connects the Version Catalog to mobile clients via Firebase Remote Config. Engineers control when threshold changes reach users.</p>
+          <div class="pluton-box-items">
+            <div class="pluton-item">
+              <div class="pluton-item-dot" style="background:#22C55E"></div>
+              "Go Live" in Ohara → Firebase updated automatically
+            </div>
+            <div class="pluton-item">
+              <div class="pluton-item-dot" style="background:#22C55E"></div>
+              Four update tiers based on version age
+            </div>
+            <div class="pluton-item">
+              <div class="pluton-item-dot" style="background:#22C55E"></div>
+              Emergency critical override — no release needed
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+            <div class="tech-tag">Firebase Remote Config</div>
+            <div class="tech-tag">mekari_flag</div>
+            <div class="tech-tag">BrickWrap</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── S4: HOW IT WORKS ── -->
+  <div class="slide" id="s4">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow">End-to-end flow</div>
+        <div class="slide-title">How It Works</div>
+      </div>
+    </div>
+    <div class="flow-wrap">
+      <div class="flow-row">
+        <div class="flow-col">
+          <div class="flow-col-header">
+            <div class="flow-col-icon">⚙️</div>
+            <div class="flow-col-title">CI/CD Pipeline</div>
+            <div class="flow-col-sub">Jenkins · Automated</div>
+          </div>
+          <div class="flow-steps">
+            <div class="flow-step">
+              <div class="flow-step-num" style="background:#EFF6FF;color:#1D4ED8">1</div>
+              <p>Production pipeline runs — app deployed to <strong>Play Store internal testing</strong> (Android) and <strong>TestFlight</strong> (iOS)</p>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num" style="background:#EFF6FF;color:#1D4ED8">2</div>
+              <p>Pipeline calls <strong>Version Catalog API</strong> — registers build number, version name, timestamp</p>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num" style="background:#EFF6FF;color:#1D4ED8">3</div>
+              <p>Older versions automatically <strong>marked deprecated</strong></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-col">
+          <div class="flow-col-header">
+            <div class="flow-col-icon">🖥️</div>
+            <div class="flow-col-title">Ohara Dashboard</div>
+            <div class="flow-col-sub">Engineer or daily scheduler</div>
+          </div>
+          <div class="flow-steps">
+            <div class="flow-step">
+              <div class="flow-step-num" style="background:#F0FDF4;color:#15803D">4</div>
+              <p>Release engineer manually promotes to <strong>"Go Live"</strong>, <em>or</em> the <strong>daily scheduler</strong> detects the version is in production and auto-promotes</p>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num" style="background:#F0FDF4;color:#15803D">5</div>
+              <p>Ohara calculates <strong>age-based thresholds</strong> and pushes to Firebase Remote Config</p>
+            </div>
+          </div>
+          <div class="flow-note" style="margin-top:10px;font-size:12px">
+            🕐 <strong>Scheduler:</strong> daily check — if deployed version is live in App/Play Store → auto-promote
+          </div>
+        </div>
+
+        <div class="flow-col">
+          <div class="flow-col-header">
+            <div class="flow-col-icon">📱</div>
+            <div class="flow-col-title">Mobile App</div>
+            <div class="flow-col-sub">mekari_flag SDK</div>
+          </div>
+          <div class="flow-steps">
+            <div class="flow-step">
+              <div class="flow-step-num" style="background:#FFF7ED;color:#C2410C">7</div>
+              <p>App launches or resumes — SDK reads <strong>Firebase Remote Config</strong></p>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num" style="background:#FFF7ED;color:#C2410C">8</div>
+              <p>SDK compares installed <strong>version code</strong> against thresholds</p>
+            </div>
+            <div class="flow-step">
+              <div class="flow-step-num" style="background:#FFF7ED;color:#C2410C">9</div>
+              <p><strong>Appropriate update UI</strong> shown — or nothing if version is current</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Version status lifecycle -->
+      <div style="display:flex;align-items:center;gap:0;background:var(--bg-muted);border:1px solid var(--border);border-radius:14px;padding:14px 24px;flex-wrap:wrap;gap:4px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-muted);margin-right:16px;white-space:nowrap">Version statuses</div>
+        <div style="display:flex;align-items:center;gap:0;flex:1;flex-wrap:wrap;gap:6px">
+
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
+            <div style="display:flex;align-items:center;gap:6px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:6px 14px">
+              <div style="width:7px;height:7px;border-radius:50%;background:#3B82F6"></div>
+              <span style="font-size:12px;font-weight:700;color:#1D4ED8">deployed</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);padding:0 4px;max-width:130px;line-height:1.4">Registered by pipeline, pending promotion</div>
+          </div>
+
+          <div style="font-size:18px;color:#CBD5E1;padding:0 6px;align-self:flex-start;margin-top:8px">→</div>
+
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
+            <div style="display:flex;align-items:center;gap:6px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:6px 14px">
+              <div style="width:7px;height:7px;border-radius:50%;background:#22C55E"></div>
+              <span style="font-size:12px;font-weight:700;color:#15803D">live</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);padding:0 4px;max-width:130px;line-height:1.4">Active in production — thresholds pushed to Firebase</div>
+          </div>
+
+          <div style="font-size:18px;color:#CBD5E1;padding:0 6px;align-self:flex-start;margin-top:8px">→</div>
+
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
+            <div style="display:flex;align-items:center;gap:6px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:6px 14px">
+              <div style="width:7px;height:7px;border-radius:50%;background:#94A3B8"></div>
+              <span style="font-size:12px;font-weight:700;color:#64748B">deprecated</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);padding:0 4px;max-width:130px;line-height:1.4">Auto-set when a newer version goes live</div>
+          </div>
+
+          <div style="font-size:12px;color:#CBD5E1;padding:0 10px;align-self:flex-start;margin-top:8px;font-weight:600">or</div>
+
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
+            <div style="display:flex;align-items:center;gap:6px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;padding:6px 14px">
+              <div style="width:7px;height:7px;border-radius:50%;background:#F97316"></div>
+              <span style="font-size:12px;font-weight:700;color:#C2410C">rollback</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);padding:0 4px;max-width:130px;line-height:1.4">Manually set when a version needs to be pulled</div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="flow-note">
+        💡 <strong>Per-release effort after integration:</strong> one action — click "Go Live" in Ohara after verifying the release in production
+      </div>
+    </div>
+  </div>
+
+  <!-- ── S5: UPDATE TIERS ── -->
+  <div class="slide" id="s5">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow" style="color:#475569">What users see</div>
+        <div class="slide-title light">Update Tiers</div>
+      </div>
+    </div>
+    <div class="tiers-wrap">
+      <div class="tiers-row">
+
+        <div class="tier-card tier-none">
+          <div class="tier-badge">None</div>
+          <div class="tier-age">Current</div>
+          <div class="tier-age-label">version is up to date</div>
+          <div class="tier-divider"></div>
+          <div class="tier-ui-label">No UI shown</div>
+          <div class="tier-desc">App continues normally. User is not interrupted.</div>
+          <div class="tier-phone">
+            <div class="phone-bar" style="background:#1E293B;width:40%"></div>
+            <div class="phone-content" style="background:#1E293B"></div>
+            <div class="phone-content" style="background:#1E293B;height:20px"></div>
+          </div>
+          <div class="tier-dismiss no" style="color:#475569">— no prompt</div>
+        </div>
+
+        <div class="tier-card tier-soft">
+          <div class="tier-badge">Soft</div>
+          <div class="tier-age">4+</div>
+          <div class="tier-age-label">months old</div>
+          <div class="tier-divider"></div>
+          <div class="tier-platform-row">
+            <div class="tier-platform android">🤖 Android</div>
+            <div class="tier-platform-desc">Play Store flexible update dialog (background download)</div>
+          </div>
+          <div class="tier-platform-row">
+            <div class="tier-platform ios">🍎 iOS</div>
+            <div class="tier-platform-desc">MpForceUpdate page with "Later" button</div>
+          </div>
+          <div class="tier-phone">
+            <div class="phone-bar" style="background:#1E293B;width:40%"></div>
+            <div class="phone-content" style="background:#1E293B"></div>
+            <div class="phone-sheet">📦 Update available<br/>Later · Update</div>
+          </div>
+          <div class="tier-dismiss yes">✓ Dismissible — 30-day cooldown</div>
+        </div>
+
+        <div class="tier-card tier-strong">
+          <div class="tier-badge">Strong</div>
+          <div class="tier-age">5+</div>
+          <div class="tier-age-label">months old</div>
+          <div class="tier-divider"></div>
+          <div class="tier-platform-row">
+            <div class="tier-platform android">🤖 Android</div>
+            <div class="tier-platform-desc">Play Store flexible update dialog (same as Soft)</div>
+          </div>
+          <div class="tier-platform-row">
+            <div class="tier-platform ios">🍎 iOS</div>
+            <div class="tier-platform-desc">MpForceUpdate page with "Later" button</div>
+          </div>
+          <div class="tier-phone">
+            <div class="phone-bar" style="background:#1E293B;width:40%"></div>
+            <div class="phone-content" style="background:#1E293B;opacity:0.15"></div>
+            <div class="phone-sheet">⚠️ Please update<br/>Later · Update Now</div>
+          </div>
+          <div class="tier-dismiss yes">✓ Dismissible — no cooldown, every launch</div>
+        </div>
+
+        <div class="tier-card tier-force">
+          <div class="tier-badge">Force</div>
+          <div class="tier-age">6+</div>
+          <div class="tier-age-label">months old</div>
+          <div class="tier-divider"></div>
+          <div class="tier-platform-row">
+            <div class="tier-platform android">🤖 Android</div>
+            <div class="tier-platform-desc">Play Store immediate update dialog (full-screen OS UI)</div>
+          </div>
+          <div class="tier-platform-row">
+            <div class="tier-platform ios">🍎 iOS</div>
+            <div class="tier-platform-desc">MpForceUpdate blocker page, back exits app</div>
+          </div>
+          <div class="tier-phone">
+            <div class="phone-sheet" style="height:72px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px">
+              🚫 Update Required<br/>Update Now
+            </div>
+          </div>
+          <div class="tier-dismiss no">✗ Not dismissible</div>
+        </div>
+
+        <div class="tier-card tier-critical">
+          <div class="tier-badge">Critical</div>
+          <div class="tier-age">Manual</div>
+          <div class="tier-age-label">emergency trigger</div>
+          <div class="tier-divider"></div>
+          <div class="tier-platform-row">
+            <div class="tier-platform android">🤖 Android</div>
+            <div class="tier-platform-desc">Play Store immediate update dialog</div>
+          </div>
+          <div class="tier-platform-row">
+            <div class="tier-platform ios">🍎 iOS</div>
+            <div class="tier-platform-desc">MpForceUpdate blocker with custom message</div>
+          </div>
+          <div class="tier-phone">
+            <div class="phone-sheet" style="height:72px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px">
+              🔴 Critical Update<br/>Update Immediately
+            </div>
+          </div>
+          <div class="tier-dismiss no">✗ Not dismissible — highest priority</div>
+        </div>
+
+      </div>
+
+      <div class="tier-screenshots">
+        <div class="tier-ss-col">
+          <div class="tier-ss-pill android">🤖 Android — Play Store dialog (soft / strong / force)</div>
+          <div class="tier-ss-img">
+            <img src="./screenshots/talenta%20android/Screenshot%202026-06-18%20at%2014.59.22.png" alt="Android Play Store update dialog" />
+          </div>
+        </div>
+        <div class="tier-ss-sep">vs</div>
+        <div class="tier-ss-col">
+          <div class="tier-ss-pill ios">🍎 iOS — MpForceUpdate page (all tiers)</div>
+          <div class="tier-ss-img">
+            <img src="./screenshots/mekari-esign-flutter/soft-update-ios.png" alt="iOS soft update page" />
+          </div>
+        </div>
+        <div class="tier-ss-note">
+          Android behavior applies when <code>inAppUpdateEnabled = true</code> and the app is installed from the Play Store.<br/>
+          If no Play Store update is available yet — no UI is shown, regardless of tier.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── S5b: REMOTE CONFIG SCHEMA ── -->
+  <div class="slide" id="s5rc">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow" style="color:#475569">Firebase Remote Config</div>
+        <div class="slide-title light">Remote Config Schema</div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;padding-top:8px">
+        <div style="display:flex;align-items:center;gap:6px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.25);border-radius:8px;padding:5px 14px">
+          <span style="font-size:11px;font-weight:700;color:#60A5FA">🤖 Android</span>
+          <code style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#93C5FD">force_update_config_adr</code>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.25);border-radius:8px;padding:5px 14px">
+          <span style="font-size:11px;font-weight:700;color:#A78BFA">🍎 iOS</span>
+          <code style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#C4B5FD">force_update_config_ios</code>
+        </div>
+        <div style="font-size:11px;color:#475569;padding-left:4px">Value type: <span style="color:#94A3B8;font-weight:600">JSON String</span></div>
+      </div>
+    </div>
+    <div style="flex:1;padding:12px 80px 52px;display:grid;grid-template-columns:340px 1fr;gap:28px;min-height:0">
+
+      <!-- JSON example -->
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#475569">Example value</div>
+        <pre style="flex:1;background:#0D1117;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:24px 22px;margin:0;overflow:auto;font-family:'JetBrains Mono',monospace;font-size:15px;line-height:1.8;color:#E2E8F0"><span style="color:#6B7280">{</span>
+  <span style="color:#93C5FD">"enabled"</span><span style="color:#6B7280">:</span> <span style="color:#4ADE80">true</span><span style="color:#6B7280">,</span>
+  <span style="color:#93C5FD">"soft_min_version_code"</span><span style="color:#6B7280">:</span> <span style="color:#FB923C">2010</span><span style="color:#6B7280">,</span>
+  <span style="color:#93C5FD">"strong_min_version_code"</span><span style="color:#6B7280">:</span> <span style="color:#FB923C">2000</span><span style="color:#6B7280">,</span>
+  <span style="color:#93C5FD">"force_min_version_code"</span><span style="color:#6B7280">:</span> <span style="color:#FB923C">1090</span><span style="color:#6B7280">,</span>
+  <span style="color:#93C5FD">"soft_update_cooldown_days"</span><span style="color:#6B7280">:</span> <span style="color:#FB923C">30</span><span style="color:#6B7280">,</span>
+  <span style="color:#93C5FD">"critical_min_version_code"</span><span style="color:#6B7280">:</span> <span style="color:#FB923C">0</span>
+<span style="color:#6B7280">}</span></pre>
+      </div>
+
+      <!-- Field reference table -->
+      <div style="display:flex;flex-direction:column;gap:10px;min-height:0">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#475569">Field reference</div>
+        <div style="flex:1;background:#0D1117;border:1px solid rgba(255,255,255,0.08);border-radius:14px;overflow:hidden">
+          <table style="width:100%;border-collapse:collapse;font-size:14px">
+            <thead>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.08)">
+                <th style="padding:12px 18px;text-align:left;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#475569">Field</th>
+                <th style="padding:12px 14px;text-align:left;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#475569">Type</th>
+                <th style="padding:12px 14px;text-align:left;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#475569">Required</th>
+                <th style="padding:12px 18px;text-align:left;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#475569">Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05)">
+                <td style="padding:12px 18px"><code style="font-family:'JetBrains Mono',monospace;color:#4ADE80;font-size:13px">enabled</code></td>
+                <td style="padding:12px 14px;color:#94A3B8">Boolean</td>
+                <td style="padding:12px 14px"><span style="background:rgba(34,197,94,0.15);color:#4ADE80;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600">Yes</span></td>
+                <td style="padding:12px 18px;color:#94A3B8;line-height:1.5">Kill switch. <code style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#F87171">false</code> disables all prompts without a client release</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05)">
+                <td style="padding:12px 18px"><code style="font-family:'JetBrains Mono',monospace;color:#4ADE80;font-size:13px">soft_min_version_code</code></td>
+                <td style="padding:12px 14px;color:#94A3B8">Integer</td>
+                <td style="padding:12px 14px"><span style="background:rgba(34,197,94,0.15);color:#4ADE80;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600">Yes</span></td>
+                <td style="padding:12px 18px;color:#94A3B8;line-height:1.5">Users below this version see the soft nudge (dismissible)</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05)">
+                <td style="padding:12px 18px"><code style="font-family:'JetBrains Mono',monospace;color:#4ADE80;font-size:13px">strong_min_version_code</code></td>
+                <td style="padding:12px 14px;color:#94A3B8">Integer</td>
+                <td style="padding:12px 14px"><span style="background:rgba(34,197,94,0.15);color:#4ADE80;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600">Yes</span></td>
+                <td style="padding:12px 18px;color:#94A3B8;line-height:1.5">Users below this version see the strong reminder (dismissible, no cooldown)</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05)">
+                <td style="padding:12px 18px"><code style="font-family:'JetBrains Mono',monospace;color:#4ADE80;font-size:13px">force_min_version_code</code></td>
+                <td style="padding:12px 14px;color:#94A3B8">Integer</td>
+                <td style="padding:12px 14px"><span style="background:rgba(34,197,94,0.15);color:#4ADE80;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600">Yes</span></td>
+                <td style="padding:12px 18px;color:#94A3B8;line-height:1.5">Users below this version see the force blocker (not dismissible)</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.05)">
+                <td style="padding:12px 18px"><code style="font-family:'JetBrains Mono',monospace;color:#4ADE80;font-size:13px">soft_update_cooldown_days</code></td>
+                <td style="padding:12px 14px;color:#94A3B8">Integer</td>
+                <td style="padding:12px 14px"><span style="background:rgba(100,116,139,0.15);color:#94A3B8;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600">No</span></td>
+                <td style="padding:12px 18px;color:#94A3B8;line-height:1.5">Days between soft update appearances. Default: <code style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#FB923C">30</code></td>
+              </tr>
+              <tr>
+                <td style="padding:12px 18px"><code style="font-family:'JetBrains Mono',monospace;color:#F87171;font-size:13px">critical_min_version_code</code></td>
+                <td style="padding:12px 14px;color:#94A3B8">Integer</td>
+                <td style="padding:12px 14px"><span style="background:rgba(100,116,139,0.15);color:#94A3B8;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600">No</span></td>
+                <td style="padding:12px 18px;color:#94A3B8;line-height:1.5"><code style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#FB923C">0</code> = disabled. Any positive value activates the critical tier (highest priority, manual only)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── S6: OHARA DASHBOARD ── -->
+  <div class="slide" id="s6">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow">The control center</div>
+        <div class="slide-title">Ohara Dashboard</div>
+      </div>
+    </div>
+    <div class="dashboard-wrap">
+      <div class="dashboard-screenshot">
+        <img src="./screenshots/ohara-pluton.png" alt="Ohara Version Catalog" />
+        <div class="callout-dot" style="background:#22C55E;top:36%;left:88%">1</div>
+        <div class="callout-dot" style="background:#F97316;top:48%;left:88%">2</div>
+        <div class="callout-dot" style="background:#8B5CF6;top:22%;left:52%">3</div>
+      </div>
+      <div class="dashboard-right">
+        <div class="dashboard-feature">
+          <div class="feature-num" style="background:#22C55E">1</div>
+          <div>
+            <h4>Go Live → Firebase updated</h4>
+            <p>Release engineer promotes a version to "Live" — Ohara recalculates thresholds and pushes to Remote Config automatically.</p>
+          </div>
+        </div>
+        <div class="dashboard-feature" style="border-color:#BFDBFE;background:#EFF6FF">
+          <div class="feature-num" style="background:#3B82F6">2</div>
+          <div>
+            <h4>Daily auto-promotion scheduler</h4>
+            <p>Pluton runs a daily check: if a <em>deployed</em> version is detected as live in the App Store or Play Store, it is automatically promoted — no engineer action needed.</p>
+          </div>
+        </div>
+        <div class="dashboard-feature">
+          <div class="feature-num" style="background:#8B5CF6">3</div>
+          <div>
+            <h4>Update tier visibility</h4>
+            <p>Color-coded age badges (Current / Soft / Strong / Force) across all apps and platforms in one view.</p>
+          </div>
+        </div>
+        <div class="dashboard-feature">
+          <div class="feature-num" style="background:#64748B">4</div>
+          <div>
+            <h4>Audit trail</h4>
+            <p>Every Remote Config change logged — who promoted to Live, when, and for which app.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── S7: MOBILE SDK ── -->
+  <div class="slide" id="s7">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow" style="color:#475569">mekari_flag</div>
+        <div class="slide-title light">What the SDK Handles</div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+          <div style="display:flex;align-items:center;gap:6px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.25);border-radius:8px;padding:5px 12px">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:#4ADE80">mekari_flag</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#22C55E;font-weight:700">v1.8.0</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.25);border-radius:8px;padding:5px 12px">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:#A78BFA">brick_way</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#8B5CF6;font-weight:700">v1.24.0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sdk-wrap">
+      <div class="sdk-left">
+        <div class="sdk-item">
+          <div class="sdk-item-icon">☁️</div>
+          <div>
+            <h4>Remote Config fetching</h4>
+            <p>Fetches and caches Firebase Remote Config with a 10-second timeout. Falls back to last cached config on error — no prompts shown if no config available.</p>
+          </div>
+        </div>
+        <div class="sdk-item">
+          <div class="sdk-item-icon">🔍</div>
+          <div>
+            <h4>Tier determination</h4>
+            <p>Compares installed version code against threshold values. Evaluates critical → force → strong → soft in priority order.</p>
+          </div>
+        </div>
+        <div class="sdk-item">
+          <div class="sdk-item-icon">🎨</div>
+          <div>
+            <h4>Update UI</h4>
+            <p>Single <code style="font-family:monospace;font-size:11px;background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:3px">MpForceUpdate</code> component for all tiers — dismissible page (soft/strong) or full-screen blocker (force/critical) with custom localized message.</p>
+          </div>
+        </div>
+        <div class="sdk-item">
+          <div class="sdk-item-icon">🏪</div>
+          <div>
+            <h4>Android Play Store integration</h4>
+            <p>Native in-app update API via Google Play for soft/strong (flexible) and force/critical (immediate). iOS uses store URL for all tiers.</p>
+          </div>
+        </div>
+        <div class="sdk-item">
+          <div class="sdk-item-icon">📊</div>
+          <div>
+            <h4>Analytics</h4>
+            <p>Firebase Analytics events with <code style="font-family:monospace;background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:3px;font-size:11px">force_update_</code> prefix — tier shown, tapped, dismissed, downloaded.</p>
+          </div>
+        </div>
+      </div>
+      <div class="sdk-right" style="gap:14px">
+        <div style="display:flex;gap:16px;align-items:flex-end;justify-content:center">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+            <div class="tier-ss-pill android" style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:rgba(59,130,246,0.15);color:#93C5FD">🤖 Android</div>
+            <div class="phone-frame" style="width:288px">
+              <div class="phone-notch"></div>
+              <div class="phone-screen" style="height:420px;overflow:hidden;display:flex;align-items:center;justify-content:center">
+                <img src="./screenshots/talenta%20android/Screenshot%202026-06-18%20at%2014.59.22.png" alt="Android Play Store update dialog" style="width:100%;height:100%;object-fit:contain" />
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+            <div class="tier-ss-pill ios" style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:rgba(139,92,246,0.15);color:#C4B5FD">🍎 iOS</div>
+            <img src="./screenshots/mekari-esign-flutter/soft-update-ios.png" alt="iOS soft update page" style="height:490px;width:auto;display:block" />
+          </div>
+        </div>
+        <div class="sdk-caption">
+          <strong>Soft tier:</strong> Android uses the Play Store flexible update dialog.<br/>
+          iOS uses <code style="font-family:monospace;font-size:11px;background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:3px">MpForceUpdate</code> page with "Update now" and "Later".
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── S8: NATIVE INTEGRATION ── -->
+  <div class="slide" id="s8">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow">Android & iOS native apps</div>
+        <div class="slide-title">Native Bridge: via Bricks</div>
+      </div>
+    </div>
+    <div class="native-wrap">
+      <div class="native-arch">
+        <!-- Android col -->
+        <div class="arch-col">
+          <div class="arch-col-title">Android</div>
+          <div class="arch-layer layer-native" style="margin-bottom:0">
+            <h4>Native Host App</h4>
+            <p>Kotlin · calls ForceUpdateModule</p>
+          </div>
+          <div class="arch-arrow-down" style="color:#3B82F6"></div>
+          <div class="arch-layer layer-brickwrap">
+            <h4>BrickWrap</h4>
+            <p>ForceUpdateModule.kt<br/>Native API layer</p>
+          </div>
+          <div class="arch-arrow-down" style="color:#A78BFA"></div>
+          <div class="arch-layer layer-brickway">
+            <h4>BrickWay</h4>
+            <p>Flutter method channel bridge</p>
+          </div>
+          <div class="arch-arrow-down" style="color:#2DD4BF"></div>
+          <div class="arch-layer layer-flag">
+            <h4>mekari_flag</h4>
+            <p>ForceUpdateManager (Flutter)</p>
+          </div>
+          <div class="arch-arrow-down" style="color:#4ADE80"></div>
+          <div class="arch-layer layer-firebase">
+            <h4>Firebase Remote Config</h4>
+            <p>Threshold values</p>
+          </div>
+        </div>
+
+        <!-- iOS col -->
+        <div class="arch-col">
+          <div class="arch-col-title">iOS</div>
+          <div class="arch-layer layer-native">
+            <h4>Native Host App</h4>
+            <p>Swift · calls ForceUpdateModule</p>
+          </div>
+          <div class="arch-arrow-down" style="color:#3B82F6"></div>
+          <div class="arch-layer layer-brickwrap">
+            <h4>BrickWrap</h4>
+            <p>ForceUpdateModule.swift<br/>Native API layer</p>
+          </div>
+          <div class="arch-arrow-down" style="color:#A78BFA"></div>
+          <div class="arch-layer layer-brickway">
+            <h4>BrickWay</h4>
+            <p>Flutter method channel bridge</p>
+          </div>
+          <div class="arch-arrow-down" style="color:#2DD4BF"></div>
+          <div class="arch-layer layer-flag">
+            <h4>mekari_flag</h4>
+            <p>ForceUpdateManager (Flutter)</p>
+          </div>
+          <div class="arch-arrow-down" style="color:#4ADE80"></div>
+          <div class="arch-layer layer-firebase">
+            <h4>Firebase Remote Config</h4>
+            <p>Threshold values</p>
+          </div>
+        </div>
+
+        <!-- Flutter col -->
+        <div class="arch-col">
+          <div class="arch-col-title">Flutter</div>
+          <div class="arch-layer layer-flag" style="margin-top: 0">
+            <h4>mekari_flag</h4>
+            <p>Direct integration — no bridge needed</p>
+          </div>
+          <div class="arch-arrow-down" style="color:#4ADE80"></div>
+          <div class="arch-layer layer-firebase">
+            <h4>Firebase Remote Config</h4>
+            <p>Threshold values</p>
+          </div>
+          <div style="flex:1;display:flex;align-items:center;justify-content:center;margin-top:16px">
+            <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);border-radius:12px;padding:16px 20px;text-align:center">
+              <div style="font-size:24px;margin-bottom:8px">✅</div>
+              <div style="font-size:13px;color:#4ADE80;font-weight:600">Simplest path</div>
+              <div style="font-size:12px;color:#64748B;margin-top:4px">No bridge required</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="native-note">
+        💡 <strong>Two API methods on all platforms:</strong> &nbsp;
+        <code style="font-family:monospace;background:rgba(0,0,0,0.15);padding:2px 8px;border-radius:4px;font-size:12px">check()</code> — shows update UI &nbsp;|&nbsp;
+        <code style="font-family:monospace;background:rgba(0,0,0,0.15);padding:2px 8px;border-radius:4px;font-size:12px">getTier()</code> — silent tier query with no UI
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ── S9b: USAGE EXAMPLE ── -->
+  <div class="slide" id="s9b">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow" style="color:#475569">Integration</div>
+        <div class="slide-title light">Usage Example</div>
+      </div>
+      <div style="font-size:12px;color:#475569;padding-top:12px">Call <code style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#94A3B8;background:rgba(255,255,255,0.06);padding:2px 7px;border-radius:4px">check()</code> on app launch &amp; resume — that's the entire integration</div>
+    </div>
+    <div style="flex:1;padding:8px 80px 52px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;min-height:0">
+
+      <!-- Flutter -->
+      <div style="display:flex;flex-direction:column;gap:8px;min-height:0">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="display:flex;align-items:center;gap:6px;background:rgba(96,165,250,0.1);border:1px solid rgba(96,165,250,0.3);border-radius:8px;padding:5px 14px">
+            <span style="font-size:13px">🐦</span>
+            <span style="font-size:12px;font-weight:700;color:#60A5FA">Flutter</span>
+          </div>
+          <span style="font-size:11px;color:#475569">directly via <code style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#64748B">mekari_flag</code> version &gt;= 1.8.0</span>
+        </div>
+        <pre style="flex:1;background:#0D1117;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:20px 18px;margin:0;overflow:auto;font-family:'JetBrains Mono',monospace;font-size:14px;line-height:1.85"><span style="color:#C084FC">await</span> <span style="color:#60A5FA">ForceUpdateManager</span>
+  <span style="color:#94A3B8">.</span><span style="color:#E2E8F0">instance</span><span style="color:#94A3B8">.</span><span style="color:#60A5FA">check</span><span style="color:#94A3B8">(</span>
+  <span style="color:#E2E8F0">context</span><span style="color:#94A3B8">,</span>
+  <span style="color:#E2E8F0">product</span><span style="color:#94A3B8">:</span> <span style="color:#60A5FA">MpForceUpdateProduct</span><span style="color:#94A3B8">.</span><span style="color:#E2E8F0">talenta</span><span style="color:#94A3B8">,</span>
+  <span style="color:#E2E8F0">inAppUpdateEnabled</span><span style="color:#94A3B8">:</span> <span style="color:#FB923C">true</span><span style="color:#94A3B8">,</span>
+  <span style="color:#E2E8F0">onClose</span><span style="color:#94A3B8">:</span> <span style="color:#94A3B8">(</span><span style="color:#E2E8F0">response</span><span style="color:#94A3B8">)</span> <span style="color:#94A3B8">{</span>
+    <span style="color:#6B7280">// handle dismissal</span>
+  <span style="color:#94A3B8">},</span>
+<span style="color:#94A3B8">);</span>
+
+</pre>
+      </div>
+
+      <!-- Android Kotlin -->
+      <div style="display:flex;flex-direction:column;gap:8px;min-height:0">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="display:flex;align-items:center;gap:6px;background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.3);border-radius:8px;padding:5px 14px">
+            <span style="font-size:13px">🤖</span>
+            <span style="font-size:12px;font-weight:700;color:#4ADE80">Android</span>
+            <span style="font-size:11px;color:#4ADE80;opacity:0.7">Kotlin</span>
+          </div>
+          <span style="font-size:11px;color:#475569">via <code style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#64748B">BrickWrap</code> - brick_way v1.24.0</span>
+        </div>
+        <pre style="flex:1;background:#0D1117;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:20px 18px;margin:0;overflow:auto;font-family:'JetBrains Mono',monospace;font-size:14px;line-height:1.85"><span style="color:#E2E8F0">forceUpdateModule</span><span style="color:#94A3B8">.</span><span style="color:#60A5FA">check</span><span style="color:#94A3B8">(</span>
+  <span style="color:#E2E8F0">context</span> <span style="color:#94A3B8">=</span> <span style="color:#FB923C">this</span><span style="color:#94A3B8">,</span>
+  <span style="color:#E2E8F0">product</span> <span style="color:#94A3B8">=</span>
+    <span style="color:#60A5FA">ForceUpdateProduct</span><span style="color:#94A3B8">.</span><span style="color:#E2E8F0">TALENTA</span><span style="color:#94A3B8">,</span>
+  <span style="color:#E2E8F0">inAppUpdateEnabled</span> <span style="color:#94A3B8">=</span> <span style="color:#FB923C">true</span><span style="color:#94A3B8">,</span>
+  <span style="color:#E2E8F0">analyticsEnabled</span> <span style="color:#94A3B8">=</span> <span style="color:#FB923C">true</span><span style="color:#94A3B8">,</span>
+  <span style="color:#6B7280">// needed for Play Store flow</span>
+  <span style="color:#E2E8F0">launcher</span> <span style="color:#94A3B8">=</span> <span style="color:#E2E8F0">activityResultLauncher</span>
+<span style="color:#94A3B8">)</span>
+
+
+<span style="color:#6B7280">// optional: silent tier check</span>
+<span style="color:#E2E8F0">forceUpdateModule</span><span style="color:#94A3B8">.</span><span style="color:#60A5FA">getTier</span> <span style="color:#94A3B8">{</span> <span style="color:#E2E8F0">tier</span> <span style="color:#94A3B8">-></span>
+  <span style="color:#6B7280">// "none" | "soft" | "strong"</span>
+  <span style="color:#6B7280">// "force" | "critical" | null</span>
+<span style="color:#94A3B8">}</span></pre>
+      </div>
+
+      <!-- iOS Swift -->
+      <div style="display:flex;flex-direction:column;gap:8px;min-height:0">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="display:flex;align-items:center;gap:6px;background:rgba(167,139,250,0.1);border:1px solid rgba(167,139,250,0.3);border-radius:8px;padding:5px 14px">
+            <span style="font-size:13px">🍎</span>
+            <span style="font-size:12px;font-weight:700;color:#A78BFA">iOS</span>
+            <span style="font-size:11px;color:#A78BFA;opacity:0.7">Swift</span>
+          </div>
+          <span style="font-size:11px;color:#475569">via <code style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#64748B">BrickWrap</code> - brick_way v1.24.0</span>
+        </div>
+        <pre style="flex:1;background:#0D1117;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:20px 18px;margin:0;overflow:auto;font-family:'JetBrains Mono',monospace;font-size:14px;line-height:1.85"><span style="color:#E2E8F0">forceUpdateModule</span><span style="color:#94A3B8">.</span><span style="color:#60A5FA">check</span><span style="color:#94A3B8">(</span>
+  <span style="color:#E2E8F0">presentingViewController</span><span style="color:#94A3B8">:</span>
+    <span style="color:#FB923C">self</span><span style="color:#94A3B8">,</span>
+  <span style="color:#E2E8F0">product</span><span style="color:#94A3B8">:</span> <span style="color:#94A3B8">.</span><span style="color:#E2E8F0">talenta</span><span style="color:#94A3B8">,</span>
+  <span style="color:#E2E8F0">inAppUpdateEnabled</span><span style="color:#94A3B8">:</span> <span style="color:#FB923C">true</span><span style="color:#94A3B8">,</span>
+  <span style="color:#E2E8F0">analyticsEnabled</span><span style="color:#94A3B8">:</span> <span style="color:#FB923C">true</span>
+<span style="color:#94A3B8">)</span> <span style="color:#94A3B8">{</span> <span style="color:#E2E8F0">tier</span><span style="color:#94A3B8">,</span> <span style="color:#E2E8F0">shouldDismissApp</span> <span style="color:#C084FC">in</span>
+  <span style="color:#C084FC">if</span> <span style="color:#E2E8F0">shouldDismissApp</span> <span style="color:#94A3B8">{</span>
+    <span style="color:#6B7280">// handle dismissal</span>
+  <span style="color:#94A3B8">}</span>
+<span style="color:#94A3B8">}</span>
+
+
+<span style="color:#6B7280">// optional: silent tier check</span>
+<span style="color:#E2E8F0">forceUpdateModule</span><span style="color:#94A3B8">.</span><span style="color:#60A5FA">getTier</span> <span style="color:#94A3B8">{</span> <span style="color:#E2E8F0">tier</span> <span style="color:#C084FC">in</span>
+  <span style="color:#6B7280">// "none" | "soft" | "strong"</span>
+  <span style="color:#6B7280">// "force" | "critical" | nil</span>
+<span style="color:#94A3B8">}</span></pre>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── S10: BEFORE VS AFTER ── -->
+  <div class="slide" id="s10">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow">Summary</div>
+        <div class="slide-title">Before vs After</div>
+      </div>
+    </div>
+    <div class="comparison-wrap">
+      <table class="comparison-table">
+        <thead>
+          <tr>
+            <th class="aspect-col"></th>
+            <th class="before-col">Before</th>
+            <th class="after-col">After Pluton</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="aspect">Version tracking</td>
+            <td class="before-val">Per-app, manual or none</td>
+            <td class="after-val">Centralized, fully automatic</td>
+          </tr>
+          <tr>
+            <td class="aspect">Force update UI</td>
+            <td class="before-val">Each app rolls its own</td>
+            <td class="after-val">Unified SDK — consistent UX across all apps</td>
+          </tr>
+          <tr>
+            <td class="aspect">Config per release</td>
+            <td class="before-val">Manual update required</td>
+            <td class="after-val">One click — "Go Live" in Ohara</td>
+          </tr>
+          <tr>
+            <td class="aspect">Emergency update</td>
+            <td class="before-val">Code change + release per app</td>
+            <td class="after-val">Set one Firebase value — instant, no release</td>
+          </tr>
+          <tr>
+            <td class="aspect">Version visibility</td>
+            <td class="before-val">None</td>
+            <td class="after-val">Full history with age and tier in Ohara</td>
+          </tr>
+          <tr>
+            <td class="aspect">Audit trail</td>
+            <td class="before-val">None</td>
+            <td class="after-val">Every config change logged automatically</td>
+          </tr>
+          <tr>
+            <td class="aspect">Play Store integration</td>
+            <td class="before-val">Not available</td>
+            <td class="after-val">Native Android in-app update API, handled by SDK</td>
+          </tr>
+          <tr>
+            <td class="aspect">Ongoing dev effort</td>
+            <td class="before-val">Per-release manual work</td>
+            <td class="after-val">Zero — after initial integration</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── S11: ROLLOUT ── -->
+  <div class="slide" id="s11">
+    <div class="slide-header">
+      <div class="slide-header-left">
+        <div class="slide-eyebrow" style="color:#475569">What's next</div>
+        <div class="slide-title light">Rollout Plan</div>
+      </div>
+    </div>
+    <div class="rollout-wrap">
+      <div class="rollout-timeline">
+        <div class="rollout-phase current">
+          <div class="rollout-quarter">Q2 2026</div>
+          <h3>Foundation & Data Collection</h3>
+          <div class="rollout-status live">● Completed</div>
+          <div class="rollout-items">
+            <div class="rollout-item">
+              <span class="rollout-check">✅</span>
+              Version Catalog — release history is captured and registered from prod pipeline
+            </div>
+            <div class="rollout-item">
+              <span class="rollout-check">✅</span>
+              Ohara Dashboard — manage force update settings
+            </div>
+            <div class="rollout-item">
+              <span class="rollout-check">✅</span>
+              Firebase Remote Config integration complete
+            </div>
+            <div class="rollout-item">
+              <span class="rollout-check">✅</span>
+              Mobile SDK (Mekari Flag) — Flutter & Native integration support via Bricks
+            </div>
+            <div class="rollout-item">
+              <span class="rollout-check">✅</span>
+              Flutter & Native project PoC (Mekari Sign & Talenta)
+            </div>
+          </div>
+        </div>
+
+        <div class="rollout-phase">
+          <div class="rollout-quarter">What's next?</div>
+          <h3>Rollout & Improvements</h3>
+          <div class="rollout-status upcoming">● Upcoming</div>
+          <div class="rollout-items">
+            <div class="rollout-item">
+              <span class="rollout-check">⬜</span>
+              Integration support
+            </div>
+            <div class="rollout-item">
+              <span class="rollout-check">⬜</span>
+              Feedback & Improvements
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rollout-note">
+        🔌 <strong>Integration is opt-in per app.</strong> Existing apps without the SDK see no change. The SDK can be dropped in without touching any business logic. Full developer guide available.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── S12: CLOSE ── -->
+  <div class="slide" id="s12">
+    <div class="close-inner">
+      <div style="font-size:48px">🏴‍☠️</div>
+      <h1>Pluton</h1>
+      <p>One system. All platforms. Zero per-release effort.<br/>Let's ship it.</p>
+      <div class="close-links">
+        <a href="https://jurnal.atlassian.net/wiki/x/ewAT7Qs" target="_blank" class="close-link" style="text-decoration:none">📄 <span>Technical Documentation</span></a>
+        <a href="https://jurnal.atlassian.net/wiki/x/BYCf1As" target="_blank" class="close-link" style="text-decoration:none">👩‍💻 <span>Developer Guide</span></a>
+        <div class="close-link">💬 <span>#mobile-platform-support</span></div>
+      </div>
+      <div style="margin-top:8px;font-size:13px;color:#334155">
+        Questions?
+      </div>
+    </div>
+  </div>
+
+</div><!-- /deck -->
+
+<!-- ── Navigation ── -->
+<div class="nav">
+  <button id="prev" onclick="go(-1)" disabled>‹</button>
+  <div class="progress-dots" id="dots"></div>
+  <div class="slide-counter" id="counter">01 / 12</div>
+  <button id="next" onclick="go(1)">›</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  let cur = 0;
+
+  // Build dots
+  const dotsEl = document.getElementById('dots');
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.onclick = () => goTo(i);
+    dotsEl.appendChild(d);
+  });
+
+  function goTo(n) {
+    slides[cur].classList.remove('active');
+    dotsEl.children[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(total - 1, n));
+    slides[cur].classList.add('active');
+    dotsEl.children[cur].classList.add('active');
+    document.getElementById('counter').textContent =
+      String(cur + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
+    document.getElementById('prev').disabled = cur === 0;
+    document.getElementById('next').disabled = cur === total - 1;
+  }
+
+  function go(dir) { goTo(cur + dir); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') go(1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')  go(-1);
+  });
+</script>
+</body>
+</html>
